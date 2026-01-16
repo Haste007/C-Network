@@ -1,40 +1,71 @@
-﻿Console.WriteLine("Client(1) or Server(2) ?");
-char c = '\0';
+﻿using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MessagePack;
+using UdpBroadcast;
 
-while (!int.TryParse(c.ToString(), out int choice))
-{
-    var key = Console.ReadKey();
-    c = key.KeyChar;
-}
+int udpPort = 5001;
+var peerId = Guid.NewGuid();
+var HelloString = $"Hello from {peerId}";
 
-TcpConn conn = new();
-System.Console.WriteLine("\n");
-switch (c)
+
+Message broadcastMessage = new()
 {
-    case '1':
-        while (true)
+    text = HelloString,
+    MessageType = MessageType.Announcement,
+    PeerId = peerId
+};
+
+
+var MessageBytes = MessagePackSerializer.Serialize(broadcastMessage);
+
+var udpListener = new UdpClient(new IPEndPoint(IPAddress.Any, udpPort));
+
+Console.WriteLine($"{peerId}: Listening for broadcasts on UDP port {udpPort}...");
+
+// Send Announcement
+var udpClient = new UdpClient();
+udpClient.EnableBroadcast = true;
+await udpClient.SendAsync(MessageBytes,MessageBytes.Length,new IPEndPoint(IPAddress.Broadcast, udpPort));
+udpClient.Dispose();
+
+//Listner
+while(true)
+{
+    try
+    {
+    var result = await udpListener.ReceiveAsync();
+
+    Message recievedMessage = MessagePackSerializer.Deserialize<Message>(result.Buffer); 
+
+    //Ignore broadcasts from yourself
+    if(recievedMessage.PeerId == peerId) continue;
+
+    System.Console.WriteLine($"Recieved from {result.RemoteEndPoint}: {recievedMessage.text}");
+
+    if(recievedMessage.MessageType is MessageType.Announcement)
+    {
+        
+        Message acknowledgeMessage = new()
         {
+            text = HelloString,
+            MessageType = MessageType.Ack,
+            PeerId = peerId
+        };
 
-            System.Console.WriteLine("Enter Valid IP:");
-            string? IP = Console.ReadLine();
-            try
-            {
-                await conn.CreateClient(IP!);
-            }
-            catch (Exception)
-            {
-                Console.Clear();
-                Console.WriteLine("Invalid IP!");
-                continue;
-            }
-            break;
-        }
-        break;
+        var ackMesBytes = MessagePackSerializer.Serialize(acknowledgeMessage);
 
-    case '2':
-        await conn.CreateServer();
-        break;
-    default:
-        await conn.CreateServer();
-        break;
+            _ = await udpListener.SendAsync(ackMesBytes, ackMesBytes.Length, new IPEndPoint(result.RemoteEndPoint.Address, udpPort));
+    
+    }
+
+    }
+    catch(Exception ex)
+    {
+        System.Console.WriteLine($"Error: {ex.Message}");
+    }
 }
+
+
