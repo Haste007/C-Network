@@ -3,7 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MessagePack;
+using Nerdbank.MessagePack;
 using UdpBroadcast;
 
 int udpPort = 5001;
@@ -11,15 +11,10 @@ var peerId = Guid.NewGuid();
 var HelloString = $"Hello from {peerId}";
 
 
-Message broadcastMessage = new()
-{
-    text = HelloString,
-    MessageType = MessageType.Announcement,
-    PeerId = peerId
-};
+Message broadcastMessage = new(HelloString,MessageType.Announcement,peerId);
 
-
-var MessageBytes = MessagePackSerializer.Serialize(broadcastMessage);
+var serializer = new MessagePackSerializer();
+var MessageBytes = serializer.Serialize(broadcastMessage);
 
 var udpListener = new UdpClient(new IPEndPoint(IPAddress.Any, udpPort));
 
@@ -38,7 +33,7 @@ while(true)
     {
     var result = await udpListener.ReceiveAsync();
 
-    Message recievedMessage = MessagePackSerializer.Deserialize<Message>(result.Buffer); 
+    Message recievedMessage = serializer.Deserialize<Message>(result.Buffer); 
 
     //Ignore broadcasts from yourself
     if(recievedMessage.PeerId == peerId) continue;
@@ -55,7 +50,7 @@ while(true)
             PeerId = peerId
         };
 
-        var ackMesBytes = MessagePackSerializer.Serialize(acknowledgeMessage);
+        var ackMesBytes = serializer.Serialize(acknowledgeMessage);
 
             _ = await udpListener.SendAsync(ackMesBytes, ackMesBytes.Length, new IPEndPoint(result.RemoteEndPoint.Address, udpPort));
     

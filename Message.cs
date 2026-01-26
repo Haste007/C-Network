@@ -1,20 +1,12 @@
-using MessagePack;
+using PolyType;
 
 namespace UdpBroadcast;
 
-[MessagePackObject(AllowPrivate = true)]
-public struct Message
-{
-    [Key(0)]
-    public string text { get; set; }
 
-    [Key(1)]
-    public MessageType MessageType { get; set; }
+[GenerateShape]
+public partial record struct Message(string text, MessageType MessageType, Guid PeerId);
 
-    [Key(2)]
-    public Guid PeerId { get; set; }
-
-}
+public record Peer(Guid Id,string? Name,long Address);
 
 public enum MessageType
 {
