@@ -5,11 +5,11 @@ using UdpBroadcast;
 
 class UdpBroadcastService
 {
-    public static async Task Start()
+    public static async Task Start(string name)
     {
         int udpPort = 5001;
         var peerId = Guid.NewGuid();
-        var HelloString = $"Hello from {peerId}";
+        var HelloString = $"Hello from {name}";
 
 
         Message broadcastMessage = new(HelloString, MessageType.Announcement, peerId);
@@ -19,7 +19,7 @@ class UdpBroadcastService
 
         var udpListener = new UdpClient(new IPEndPoint(IPAddress.Any, udpPort));
 
-        Console.WriteLine($"{peerId}: Listening for broadcasts on UDP port {udpPort}...");
+        Console.WriteLine($"{name} - {peerId}: Listening for broadcasts on UDP port {udpPort}...");
 
         // Send Announcement
         var udpClient = new UdpClient();
